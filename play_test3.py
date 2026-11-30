@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import math
+import threading
 
 import sounddevice as sd
 import soundfile as sf
@@ -63,17 +64,86 @@ print(
 	f"({args.start:.3f}s-{args.end:.3f}s)"
 )
 
-# Loop
+paused = threading.Event()
+stop_requested = threading.Event()
+cursor = [0]
+callback_error = []
+
+def callback(outdata, frames, time_info, status):
+	if stop_requested.is_set():
+		outdata.fill(0)
+		raise sd.CallbackLoop
+
+	if paused.is_set():
+		# Outputs silence, but keeps the cursor where it is.
+		outdata.fill(0)
+		return
+
+	try:
+		written = 0
+
+		while written < frames:
+			pos = cursor[0]
+
+			# The intro plays up to start_frame.
+			# Then, the selected section repeats.
+			if pos >= end_frame:
+				pos = start_frame
+
+			boundary = start_frame if pos < start_frame else end_frame
+			count = min(frames - written, boundary - pos)
+
+			if count <= 0:
+				raise RuntimeError(
+					f"Playback cursor did not advance: "
+					f"position={pos}, start={start_frame}, end={end_frame}"
+				)
+
+			outdata[written:written + count] = audio[pos:pos + count]
+			written += count
+			pos += count
+
+			if pos >= end_frame:
+				pos = start_frame
+
+			cursor[0] = pos
+
+	except Exception as exc:
+		callback_error.append(exc)
+		outdata.fill(0)
+		raise sd.CallbackAbort
 
 try:
-	if start_frame > 0:
-		print("Playing from the beginning to the loop start...")
-		sd.play(audio[:start_frame], sample_rate, blocking=True)
+	with sd.OutputStream(
+		samplerate=sample_rate,
+		channels=audio.shape[1],
+		dtype="float32",
+		callback=callback,
+	) as stream:
+		print("Playing intro, then looping.")
+		print("Enter 'pause', 'play', or 'stop' and press Enter.")
 
-	print("Looping the selected section. Press Ctrl+C to stop the playback.")
-	sd.play(section, sample_rate, loop=True)
-	sd.wait()
+		while stream.active:
+			command = input("> ").strip().lower()
+
+			if command == "pause":
+				paused.set()
+				print("Paused.")
+
+			elif command == "play":
+				paused.clear()
+				print("Playing.")
+
+			elif command == "stop":
+				stop_requested.set()
+				break
+
+			else:
+				print("Commands: play, pause, stop")
 
 except KeyboardInterrupt:
-	sd.stop()
+	stop_requested.set()
 	print("\nPlayback stopped.")
+
+if callback_error:
+	raise RuntimeError(f"Audio callback failed: {callback_error[0]}") from callback_error[0]
