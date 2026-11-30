@@ -2,6 +2,7 @@
 import argparse
 import math
 import threading
+import queue
 
 import sounddevice as sd
 import soundfile as sf
@@ -64,15 +65,27 @@ print(
 	f"({args.start:.3f}s-{args.end:.3f}s)"
 )
 
+seek_requests = queue.SimpleQueue()
 paused = threading.Event()
 stop_requested = threading.Event()
 cursor = [0]
 callback_error = []
 
 def callback(outdata, frames, time_info, status):
+	# Apply the most recent pending seek, if any.
+	new_position = None
+	while True:
+		try:
+			new_position = seek_requests.get_nowait()
+		except queue.Empty:
+			break
+
+	if new_position is not None:
+		cursor[0] = new_position
+
 	if stop_requested.is_set():
 		outdata.fill(0)
-		raise sd.CallbackLoop
+		raise sd.CallbackStop
 
 	if paused.is_set():
 		# Outputs silence, but keeps the cursor where it is.
@@ -121,7 +134,7 @@ try:
 		callback=callback,
 	) as stream:
 		print("Playing intro, then looping.")
-		print("Enter 'pause', 'play', or 'stop' and press Enter.")
+		print("Enter 'pause', 'play', 'seek <time>', or 'stop' and press Enter.")
 
 		while stream.active:
 			command = input("> ").strip().lower()
@@ -134,12 +147,30 @@ try:
 				paused.clear()
 				print("Playing.")
 
+			elif command.startswith("seek "):
+				value = command[5:].strip()
+
+				try:
+					seconds = parse_time(value)
+				except argparse.ArgumentTypeError as exc:
+					print(exc)
+					continue
+
+				frame = round(seconds * sample_rate)
+
+				if frame >= len(audio):
+					print(f"Seek position must be before the track end ({len(audio) / sample_rate:.3f}s).")
+					continue
+
+				seek_requests.put(frame)
+				print(f"Seeking to {seconds:.3f}s.")
+
 			elif command == "stop":
 				stop_requested.set()
 				break
 
 			else:
-				print("Commands: play, pause, stop")
+				print("Commands: play, pause, seek <time>, stop")
 
 except KeyboardInterrupt:
 	stop_requested.set()
