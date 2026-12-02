@@ -65,6 +65,9 @@ args = parser.parse_args()
 
 tracks, track_index = find_tracks(args.file)
 
+# Defaults for tracks without custom loop points, in seconds.
+loop_points = {}
+
 while True:
 	current_file = tracks[track_index]
 	print(f"\nTrack: {current_file.name}")
@@ -75,18 +78,21 @@ while True:
 		always_2d="True",
 	)
 
+	loop_start, loop_end = loop_points.get(
+		current_file,
+		(args.start, args.end)
+	)
+
 	# Convert seconds to frame indices. The end index is exclusive.
-	start_frame = round(args.start * sample_rate)
-	end_frame = round(args.end * sample_rate)
+	start_frame = round(loop_start * sample_rate)
+	end_frame = round(loop_end * sample_rate)
 
-	if start_frame >= end_frame:
-		parser.error("--end must be later than --start")
-
-	if end_frame > len(audio):
+	if start_frame >= end_frame or end_frame > len(audio):
 		duration = len(audio) / sample_rate
 		print(
-			f"Skippping {current_file.name}: "
-			f"--end is past its duration ({duration:.3f} seconds)."
+			f"Invalid loop points for {current_file_name}: "
+			f"{loop_start:.3f}s-{loop_end:.3f}s "
+			f"(track duration: {duration:.3fs}s). Skipping."
 		)
 		track_index = (track_index + 1) % len(tracks)
 		continue
@@ -95,7 +101,7 @@ while True:
 
 	print(
 		f"Playing frames {start_frame}-{end_frame} "
-		f"({args.start:.3f}s-{args.end:.3f}s)"
+		f"({loop_start:.3f}s-{loop_end:.3f}s)"
 	)
 
 	track_commands = queue.SimpleQueue()
@@ -179,7 +185,7 @@ while True:
 			callback=callback,
 		) as stream:
 			print("Playing intro, then looping.")
-			print("Enter 'pause', 'play', 'next', 'previous', 'seek <time>', or 'stop' and press Enter.")
+			print("Enter 'pause', 'play', 'next', 'previous', 'seek <time>', 'loop-start <time>', 'loop-end <time>', or 'stop' and press Enter.")
 
 			while stream.active:
 				command = input("> ").strip().lower()
@@ -214,12 +220,44 @@ while True:
 					seek_requests.put(frame)
 					print(f"Seeking to {seconds:.3f}s.")
 
+				elif command.startswith("loop-start "):
+					try:
+						new_start = parse_time(command[len("loop-start "):].strip())
+					except argparse.ArgumentTypeError as exc:
+						print(exc)
+						continue
+
+					if new_start >= loop_end:
+						print("Loop start must be earlier than the current loop end.")
+						continue
+
+					loop_start = new_start
+					loop_points[current_file] = (loop_start, loop_end)
+					start_frame = round(loop_start * sample_rate)
+					print(f"Loop start set to {loop_start:.3f}s for {current_file.name}.")
+
+				elif command.startswith("loop-end "):
+					try:
+						new_end = parse_time(command[len("loop-end "):].strip())
+					except argparse.ArgumentTypeError as exc:
+						print(exc)
+						continue
+
+					if new_end <= loop_start or new_end > len(audio) / sample_rate:
+						print("Loop end must be after the loop start and within the track.")
+						continue
+
+					loop_end = new_end
+					loop_points[current_file] = (loop_start, loop_end)
+					end_frame = round(loop_end * sample_rate)
+					print(f"Loop end set to {loop_end:.3f}s for {current_file.name}.")
+
 				elif command == "stop":
 					stop_requested.set()
 					break
 
 				else:
-					print("Commands: play, pause, next, previous,  seek <time>, stop")
+					print("Commands: play, pause, next, previous, seek <time>, loop-start <time>, loop-end <time>, stop")
 
 	except KeyboardInterrupt:
 		stop_requested.set()
