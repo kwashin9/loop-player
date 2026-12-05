@@ -3,6 +3,7 @@ import argparse
 import math
 import threading
 import queue
+import json
 
 import sounddevice as sd
 import soundfile as sf
@@ -68,6 +69,37 @@ tracks, track_index = find_tracks(args.file)
 # Defaults for tracks without custom loop points, in seconds.
 loop_points = {}
 
+loop_file = Path(args.file).expanduser().resolve().parent / "loop_points.json"
+
+try:
+	with loop_file.open("r", encoding="utf-8") as file:
+		saved_points = json.load(file)
+
+	# Convert JSON string keys to Path keys.
+	loop_points = {
+		Path(filename): (float(points[0]), float(points[1]))
+		for filename, points in saved_points.items()
+	}
+except FileNotFoundError:
+	loop_points = {}
+except (json.JSONDecodeError, TypeError, ValueError, IndexError) as exc:
+	print(f"Could not read {loop_file}: {exc}")
+	loop_points = {}
+
+def save_loop_points():
+	saved_points = {
+		str(filename): [start, end]
+		for filename, (start, end) in loop_points.items()
+	}
+
+	with loop_file.open("w", encoding="utf-8") as file:
+		json.dump(saved_points, file, indent=2)
+
+# Save loop points for track that is opened with the program.
+launch_track = tracks[track_index]
+loop_points[launch_track] = (args.start, args.end)
+save_loop_points()
+
 while True:
 	current_file = tracks[track_index]
 	print(f"\nTrack: {current_file.name}")
@@ -83,16 +115,28 @@ while True:
 		(args.start, args.end)
 	)
 
-	# Convert seconds to frame indices. The end index is exclusive.
-	start_frame = round(loop_start * sample_rate)
-	end_frame = round(loop_end * sample_rate)
+	duration = len(audio) / sample_rate
 
-	if start_frame >= end_frame or end_frame > len(audio):
-		duration = len(audio) / sample_rate
+	# If the saved end point is past this track's duration, 
+	# use the track's exact end (duration) instead.
+	if loop_end > duration:
+		loop_end = duration
+		loop_points[current_file] = (loop_start, loop_end)
+		save_loop_points()
+		print(f"Adjusted loop end for {current_file.name} to {duration:3f}s.")
+
+	# Convert seconds to frame indices.
+	start_frame = round(loop_start * sample_rate)
+
+	# Using len(audio) ensures that the end frame is exactly
+	# the exclusive end boundary of the track.
+	end_frame = min(round(loop_end * sample_rate), len(audio))
+
+	if start_frame >= end_frame:
 		print(
-			f"Invalid loop points for {current_file_name}: "
+			f"Invalid loop points for {current_file.name}: "
 			f"{loop_start:.3f}s-{loop_end:.3f}s "
-			f"(track duration: {duration:.3fs}s). Skipping."
+			f"(track duration: {duration:.3f}s). Skipping."
 		)
 		track_index = (track_index + 1) % len(tracks)
 		continue
@@ -233,6 +277,7 @@ while True:
 
 					loop_start = new_start
 					loop_points[current_file] = (loop_start, loop_end)
+					save_loop_points()
 					start_frame = round(loop_start * sample_rate)
 					print(f"Loop start set to {loop_start:.3f}s for {current_file.name}.")
 
@@ -249,6 +294,7 @@ while True:
 
 					loop_end = new_end
 					loop_points[current_file] = (loop_start, loop_end)
+					save_loop_points()
 					end_frame = round(loop_end * sample_rate)
 					print(f"Loop end set to {loop_end:.3f}s for {current_file.name}.")
 
