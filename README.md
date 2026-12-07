@@ -1,5 +1,13 @@
 # Looping Audio Player  
 ## Getting It Running
+- Install Git
+```bash
+sudo apt install git
+```
+- Clone the repository
+```bash
+git clone https://github.com/kwashin9/loop-player.git
+```
 - Install Python3 (May be already installed on your Linux distro)
 ```bash
 sudo apt install python3
@@ -21,11 +29,12 @@ source ~/.venv/bin/activate
 pip install sounddevice numpy soundfile
 ```
   
-Since sounddevice, NumPy, and soundfile were installed in the virtual environment, make sure the virtual environment is activated before running the audio player using `source path/to/venv/bin/activate` where `path/to/venv` is where the virtual environment was set up. If the command from the "Create a virtual environment" step was used, the path to the virtual environment is `~/.venv/`, in your home directory.
+Since sounddevice, NumPy, and soundfile were installed in the virtual environment, make sure the virtual environment is activated before running the audio player using `source path/to/venv/bin/activate` where `path/to/venv` is where the virtual environment was set up. If the command from the "Create a virtual environment" step was used, the path to the virtual environment is `~/.venv/`, in your home directory.  
+The virtual environment can be deactivated by typing `deactivate` in the command line.
 
 To run the audio player, type this in the command line:  
 ```bash
-python3 loop_player.py <file> --start <time> --end <time>
+python3 ~/loop-player/loop_player.py <file> --start <time> --end <time>
 ```
 `<file>` is the audio track you want to play, `--start <time>` is the start point of the loop, and `--end <time>` is the end point of the loop.
 
