@@ -40,20 +40,20 @@ python3 ~/loop-player/loop_player.py <file> --start <time> --end <time>
 
 ## Audio Player Commands  
 While the audio player is running, commands can be executed from the command line. These commands are:
-- `pause`: Pauses playback
-- `play`: Resumes playback
-- `next`: Stops the current track and starts playing the next track in the folder
-- `previous`: Stops the current track and starts playing the previous track in the folder
-	- The `next` and `previous` tracks inherit the currently playing track's loop points
-- `seek <time>`: Goes to the specified time in the track
-- `loop-start <time>`: Sets the start point of a loop for the current track
-- `loop-end <time>`: Sets the end point of a loop for the current track
+- `pause`: Pauses playback.
+- `play`: Resumes playback.
+- `next`: Stops the current track and starts playing the next track in the folder.
+- `previous`: Stops the current track and starts playing the previous track in the folder.
+	- The `next` and `previous` tracks inherit the currently playing track's loop points.
+- `seek <time>`: Goes to the specified time in the track.
+- `loop-start <time>`: Sets the start point of a loop for the current track.
+- `loop-end <time>`: Sets the end point of a loop for the current track.
 
 ## Loop Point Saving  
 Loop points are saved to a `loop_points.json` file in the same folder as the current track. Points are saved when:
-- The audio player is launched with the `--start <time>` and `--end <time>` arguments
-- The loop points are changed using `loop-start <time>` and `loop-end <time>` commands
-- The next or previous track inherits an end point of the loop that is past the track's duration
+- The audio player is launched with the `--start <time>` and `--end <time>` arguments.
+- The loop points are changed using `loop-start <time>` and `loop-end <time>` commands.
+- The next or previous track inherits an end point of the loop that is past the track's duration. The end point is changed to the very end of the track.
 
 ## Example of the loop_points.json file  
 ```json
