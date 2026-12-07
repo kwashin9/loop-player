@@ -1,5 +1,5 @@
 # Looping Audio Player  
-## Getting It Running
+## Getting It Running (Debian)
 - Install Git
 ```bash
 sudo apt install git
@@ -16,25 +16,29 @@ sudo apt install python3
 ```bash
 sudo apt install python3-pip python3-venv portaudio19-dev
 ```
-- Create a virtual environment
+- Clone the repository
+```
+git clone https://github.com/kwashin9/loop-player.git
+```
+- Create a virtual environment in the loop-player directory
 ```bash
-python3 -m venv ~/.venv
+python3 -m venv ~/loop-player/.venv
 ```
 - Activate the virtual environment
 ```bash
-source ~/.venv/bin/activate
+source ~/loop-player/.venv/bin/activate
 ```
-- Install sounddevice + NumPy + soundfile
+- Install sounddevice, NumPy, and soundfile
 ```bash
-pip install sounddevice numpy soundfile
+python3 -m pip install sounddevice numpy soundfile
 ```
   
-Since sounddevice, NumPy, and soundfile were installed in the virtual environment, make sure the virtual environment is activated before running the audio player using `source path/to/venv/bin/activate` where `path/to/venv` is where the virtual environment was set up. If the command from the "Create a virtual environment" step was used, the path to the virtual environment is `~/.venv/`, in your home directory.  
+Since sounddevice, NumPy, and soundfile were installed in the virtual environment, make sure the virtual environment is activated before running the audio player using `source path/to/venv/bin/activate` where `path/to/venv` is where the virtual environment was set up. If the command from the "Create a virtual environment" step was used, the path to the virtual environment is `~/loop-player/.venv/`, in the loop-player directory.  
 The virtual environment can be deactivated by typing `deactivate` in the command line.
 
 To run the audio player, type this in the command line:  
 ```bash
-python3 ~/loop-player/loop_player.py <file> --start <time> --end <time>
+python3 ~/loop-player/main/loop_player.py <file> --start <time> --end <time>
 ```
 `<file>` is the audio track you want to play, `--start <time>` is the start point of the loop, and `--end <time>` is the end point of the loop.
 
