@@ -4,10 +4,6 @@
 ```bash
 sudo apt install git
 ```
-- Clone the repository
-```bash
-git clone https://github.com/kwashin9/loop-player.git
-```
 - Install Python3 (May be already installed on your Linux distro)
 ```bash
 sudo apt install python3
