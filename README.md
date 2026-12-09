@@ -10,7 +10,7 @@ sudo apt install python3
 ```
 - Install Pip, Python Virtual Environment, and PortAudio
 ```bash
-sudo apt install python3-pip python3-venv portaudio19-dev
+sudo apt install python3-pip python3-venv libportaudio2
 ```
 - Clone the repository
 ```
